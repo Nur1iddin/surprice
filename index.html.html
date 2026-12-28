@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Sizga xat</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--tun:#1d1446;--shom:#5b2a6e;--atir:#ff6f9c;--sham:#ffd58a;--sut:#fff4f7}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{background:linear-gradient(170deg,var(--tun),var(--shom));color:var(--sut);font:500 18px/1.55 Nunito,system-ui,sans-serif;text-align:center}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#ekran{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
+h1{font:700 44px/1.1 Caveat,cursive;color:var(--sham)}
+button{font:800 18px Nunito,system-ui,sans-serif;border:0;border-radius:40px;padding:14px 28px;background:var(--atir);color:#2a0b22;cursor:pointer}
+.katta{background:none;font-size:110px;padding:0;animation:suz 2.4s ease-in-out infinite}
+.yurak{background:none;font-size:130px;padding:0;user-select:none;touch-action:none}
+#osmon{position:relative;width:300px;height:280px}
+#osmon svg{position:absolute;inset:0}
+.yulduz{position:absolute;width:40px;height:40px;margin:-20px;padding:0;background:none;color:#8d80bd;font-size:22px}
+.yulduz.yondi{color:var(--sham);text-shadow:0 0 14px var(--sham)}
+.uch{position:fixed;bottom:-40px;font-size:24px;pointer-events:none;animation:kotar 4s linear forwards}
+@keyframes suz{50%{transform:translateY(-14px)}}
+@keyframes kotar{to{transform:translateY(-115vh) rotate(40deg);opacity:0}}
+</style>
+</head>
+<body>
+<canvas id="kosmos"></canvas>
+<main id="ekran"></main>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const ism = new URLSearchParams(location.search).get("ism") || "Sevgilim";
+const E = document.getElementById("ekran");
+const $ = s => E.querySelector(s);
+const show = h => E.innerHTML = h;
+
+function uchir(belgilar, soni){
+  for (let i = 0; i < soni; i++) {
+    const s = document.createElement("span");
+    s.className = "uch";
+    s.textContent = belgilar[i % belgilar.length];
+    s.style.left = Math.random() * 95 + "vw";
+    s.style.animationDelay = Math.random() * 1.5 + "s";
+    document.body.append(s);
+    setTimeout(() => s.remove(), 6000);
+  }
+}
+
+let audio;
+function musiqa(){
+  audio = new (window.AudioContext || window.webkitAudioContext)();
+  const notalar = [523, 659, 784, 659, 587, 698, 880, 698];
+  let i = 0;
+  setInterval(() => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.frequency.value = notalar[i++ % notalar.length];
+    g.gain.setValueAtTime(0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + 1.2);
+  }, 550);
+}
+
+const C = document.getElementById("kosmos"), X = C.getContext("2d");
+let W, H, nishon = [], kuch = 1;
+function olcham(){ W = C.width = innerWidth; H = C.height = innerHeight; }
+olcham(); addEventListener("resize", olcham);
+const Z = Array.from({length: 1100}, () => ({x: Math.random()*W, y: Math.random()*H, vx: 0, vy: 0, f: Math.random()*6}));
+function nuqtalar(chiz){
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d", {willReadFrequently: true});
+  g.fillStyle = g.strokeStyle = "#fff"; chiz(g);
+  const d = g.getImageData(0, 0, W, H).data, p = [];
+  for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) if (d[(y*W+x)*4+3] > 128) p.push([x, y]);
+  return p.sort(() => Math.random() - .5);
+}
+const soz = t => nishon = nuqtalar(g => {
+  let o = 90;
+  g.font = `800 ${o}px Nunito, sans-serif`;
+  o = Math.min(o, o * W * .88 / g.measureText(t).width);
+  g.font = `800 ${o}px Nunito, sans-serif`;
+  g.textAlign = "center"; g.fillText(t, W/2, H*.3);
+});
+const yurakShakl = () => nishon = nuqtalar(g => {
+  const k = Math.min(W, H) / 40;
+  g.beginPath();
+  for (let a = 0; a < 6.3; a += .05)
+    g.lineTo(W/2 + k*16*Math.sin(a)**3, H*.3 - k*(13*Math.cos(a) - 5*Math.cos(2*a) - 2*Math.cos(3*a) - Math.cos(4*a)));
+  g.fill();
+});
+function chizish(t){
+  X.clearRect(0, 0, W, H);
+  Z.forEach((z, i) => {
+    const n = nishon.length && i < Math.max(nishon.length, 700) ? nishon[i % nishon.length] : null;
+    if (n) { z.vx += (n[0]-z.x)*.012*kuch; z.vy += (n[1]-z.y)*.012*kuch; z.vx *= .86; z.vy *= .86; }
+    else { z.vx *= .97; z.vy *= .97; z.y -= .12; if (z.y < 0) z.y = H; }
+    z.x += z.vx; z.y += z.vy;
+    X.globalAlpha = n ? 1 : .25 + .25*Math.sin(t/500 + z.f);
+    X.fillStyle = n ? (i % 3 ? "#ff6f9c" : "#ffd58a") : "#fff";
+    X.fillRect(z.x, z.y, 2.4, 2.4);
+  });
+  requestAnimationFrame(chizish);
+}
+requestAnimationFrame(chizish);
+function portlat(x, y, kuchi = 14){
+  nishon = [];
+  Z.forEach(z => {
+    const a = Math.random()*6.28, v = Math.random()*kuchi;
+    z.x = x; z.y = y; z.vx = Math.cos(a)*v; z.vy = Math.sin(a)*v;
+  });
+}
+addEventListener("pointerdown", e => Z.slice(-30).forEach(z => {
+  z.x = e.clientX; z.y = e.clientY; z.vx = Math.random()*8-4; z.vy = Math.random()*8-4;
+}));
+
+function kirish(){
+  const sozlar = ["Sshh…", "Yagonam", "bu olam", "siz uchun"];
+  show(`<button>Sehrni boshlash ✨</button>`);
+  $("button").onclick = () => {
+    musiqa(); show("");
+    sozlar.forEach((t, i) => setTimeout(() => soz(t), i*2200));
+    setTimeout(() => { portlat(W/2, H*.3); konvert(); }, sozlar.length*2200);
+  };
+}
+
+function sabablar(){
+  const s = ["Kulganingizda dunyo yorishib ketadi", "Yoningizda o'zim bo'la olaman", "Ovozingiz eng yoqimli qo'shig'im", "Siz borsiz, demak hammasi joyida", "Chunki siz mening yagonamsiz"];
+  let i = 0;
+  show(`<h1>Sizni nega sevaman?</h1><p style="min-height:60px;max-width:320px">Yurakni bosing</p><button class="yurak">💖</button>`);
+  $(".yurak").onclick = () => {
+    if (i < s.length) { $("p").textContent = s[i++]; uchir(["💗","✨"], 8); }
+    else oy();
+  };
+}
+
+function oy(){
+  show(`<h1>Sizga oyni olib beraman</h1><button class="yurak" style="position:relative">🌙</button><p>Oyni barmog'ingiz bilan pastga torting</p>`);
+  const m = $(".yurak");
+  m.style.transform = "translateY(-60px)";
+  let y0 = null;
+  m.onpointerdown = e => { y0 = e.clientY; m.setPointerCapture(e.pointerId); };
+  m.onpointerup = m.onpointercancel = () => y0 = null;
+  m.onpointermove = e => {
+    if (y0 === null) return;
+    const d = Math.min(e.clientY - y0, 150);
+    m.style.transform = `translateY(${d - 60}px) scale(${1 + Math.max(d,0)/200})`;
+    if (d < 140) return;
+    y0 = null; m.onpointermove = m.onpointerdown = null;
+    m.textContent = "🌕"; uchir(["✨","⭐"], 40);
+    $("p").textContent = "Mana, endi u sizniki, sevgilim";
+    setTimeout(savol, 3500);
+  };
+}
+
+function final(){
+  show("");
+  portlat(W/2, H/2, 22);
+  const sahna = [yurakShakl, () => soz("YAGONAM"), () => soz(ism), yurakShakl];
+  sahna.forEach((f, i) => setTimeout(() => { portlat(Math.random()*W, H*.3); setTimeout(f, 500); }, i*3200));
+  setTimeout(() => {
+    show(`<div style="height:30vh"></div><h1>Siz mening butun olamimsiz</h1><button>Men ham sizni sevaman ❤️</button>`);
+    $("button").onclick = () => tg && tg.sendData("ha");
+  }, sahna.length*3200);
+}
+
+function konvert(){
+  show(`<h1></h1><button class="katta" aria-label="Xatni ochish">💌</button><p>Ochish uchun bosing</p>`);
+  $("h1").textContent = ism + ", sizga xat bor";
+  $("button").onclick = () => { uchir(["💗","💖"], 20); xat(); };
+}
+
+function xat(){
+  const matn = "Bilasanmi, dunyoda juda ko'p chiroyli narsa bor. Lekin men uchun eng chiroylisi sizning tabassumingiz. Bu kichik olamni faqat siz uchun yasadim 🤍";
+  show(`<h1></h1><p style="max-width:340px"></p>`);
+  $("h1").textContent = ism + "…";
+  const harflar = Array.from(matn);
+  let i = 0;
+  const t = setInterval(() => {
+    $("p").textContent += harflar[i++];
+    if (i === harflar.length) {
+      clearInterval(t);
+      const b = document.createElement("button");
+      b.textContent = "Davom etish";
+      b.onclick = ayiqcha;
+      E.append(b);
+    }
+  }, 55);
+}
+
+function yulduzlar(){
+  show(`<h1>Yulduzlarni yoqing ✨</h1><div id="osmon"><svg width="300" height="280"><polygon fill="none" stroke="#ffd58a" stroke-width="2" opacity="0"/></svg></div><p></p>`);
+  const nuqta = [];
+  let qoldi = 14;
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 2;
+    const x = 150 + 8.5 * 16 * Math.sin(a) ** 3;
+    const y = 125 - 8.5 * (13*Math.cos(a) - 5*Math.cos(2*a) - 2*Math.cos(3*a) - Math.cos(4*a));
+    nuqta.push(x + "," + y);
+    const b = document.createElement("button");
+    b.className = "yulduz";
+    b.textContent = "★";
+    b.style.left = x + "px";
+    b.style.top = y + "px";
+    b.onclick = () => {
+      if (b.classList.contains("yondi")) return;
+      b.classList.add("yondi");
+      if (--qoldi) return;
+      $("polygon").setAttribute("points", nuqta.join(" "));
+      $("polygon").setAttribute("opacity", "1");
+      $("p").textContent = "Osmonda ham sizning ismingiz: " + ism + " 💫";
+      setTimeout(olchagich, 3000);
+    };
+    $("#osmon").append(b);
+  }
+}
+
+function olchagich(){
+  show(`<h1>Sevgi o'lchagich</h1><button class="yurak">💗</button><p>Yurakni bosib turing</p>`);
+  const y = $(".yurak");
+  let foiz = 0, t;
+  y.oncontextmenu = e => e.preventDefault();
+  y.onpointerdown = () => {
+    clearInterval(t);
+    t = setInterval(() => {
+      foiz += Math.ceil(foiz / 15) + 1;
+      y.style.transform = `scale(${1 + Math.min(foiz, 1000) / 1500})`;
+      $("p").textContent = foiz + "%";
+      if (foiz > 1000) {
+        clearInterval(t);
+        y.onpointerdown = null;
+        y.textContent = "💥";
+        $("p").textContent = "Uskuna buzildi! Sevgi juda ko'p ekan 😄";
+        setTimeout(sabablar, 3000);
+      }
+    }, 60);
+  };
+  y.onpointerup = y.onpointercancel = y.onpointerleave = () => clearInterval(t);
+}
+
+function savol(){
+  show(`<h1>Meni yaxshi ko'rasizmi? 🥺</h1><button id="ha">Ha</button><button id="yoq">Yo'q</button>`);
+  let k = 1;
+  $("#yoq").onpointerdown = e => {
+    e.preventDefault();
+    k += 0.2;
+    $("#yoq").style.transform = `translate(${Math.random()*200-100}px,${Math.random()*160-40}px)`;
+    $("#ha").style.transform = `scale(${Math.min(k, 2.6)})`;
+  };
+  $("#ha").onclick = () => { uchir(["❤️","💕","🎉"], 40); toj(); };
+}
+
+function ayiqcha(){
+  show(`<h1>Kimdir sizni kutyapti</h1><button class="katta" aria-label="Ayiqcha">🧸</button><p style="min-height:60px;max-width:320px">Ayiqchaning ustiga bosing</p>`);
+  const gap = ["Salom, sevgilim! 👋", "Meni silaganingiz juda yoqdi 🥰", "Sizni juda sog'indim", "Keling, sizni quchoqlayman 🤗"];
+  let i = 0;
+  $(".katta").onclick = () => {
+    if (i === gap.length) return;
+    $("p").textContent = gap[i++];
+    uchir(["💗","🤍"], 10);
+    if (i < gap.length) return;
+    $(".katta").textContent = "🤗";
+    setTimeout(yulduzlar, 3000);
+  };
+}
+
+function toj(){
+  show(`<h1>Bir narsa yetishmayapti…</h1><div id="bosh" style="font-size:110px">👸</div><button>Tojni kiydirish 👑</button>`);
+  $("button").onclick = () => {
+    show(`<div style="font-size:90px;animation:suz 2.4s ease-in-out infinite">👑</div>
+      <div style="border:3px double var(--sham);border-radius:16px;padding:22px;max-width:320px">
+      <h1>Yuragimning yagona prinsessasisiz</h1><p>Muddati: bir umr ❤️</p></div><button>Davom etish</button>`);
+    uchir(["👑","✨","🎉"], 50);
+    $("button").onclick = final;
+  };
+}
+
+kirish();
+</script>
+</body>
+</html>
